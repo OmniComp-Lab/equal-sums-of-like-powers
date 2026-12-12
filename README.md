@@ -4,6 +4,7 @@ Companion C++20 / CUDA source code, verification scripts, production search logs
 
 > **G. Cao**, *Exhaustive Searches and New Primitive Identities for Equal Sums of Like Powers*  
 > ORCID: [0009-0004-9259-835X](https://orcid.org/0009-0004-9259-835X)  
+> Repository: <https://github.com/OmniComp-Lab/equal-sums-of-like-powers>  
 > Manuscript: [`paper/main.pdf`](paper/main.pdf) ([`paper/main.tex`](paper/main.tex), [`paper/appendix_identities.tex`](paper/appendix_identities.tex))
 
 ---
