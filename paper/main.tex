@@ -1,0 +1,1218 @@
+\documentclass[11pt]{amsart}
+\usepackage{amssymb,amsmath,mathtools}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Sing}{\mathcal{S}}
+\newcommand{\Arch}{\mathcal{J}}
+\newcommand{\bv}[1]{\vec{#1}}
+\DeclareMathOperator{\lcm}{lcm}
+\DeclareMathOperator{\supp}{supp}
+\raggedbottom
+
+\begin{document}
+
+\title[Primitive Solutions to Equal Sums of Like Powers]{Exhaustive Searches and New Primitive Identities for Equal Sums of Like Powers}
+
+\author{G. Cao}
+\urladdr{\href{https://orcid.org/0009-0004-9259-835X}{https://orcid.org/0009-0004-9259-835X}}
+
+\subjclass[2020]{Primary 11D41, 11Y50; Secondary 11P05, 11H06, 11Y16}
+\keywords{Equal sums of like powers, Euler's conjecture, Lander--Parkin--Selfridge conjecture, Fermat congruences, meet-in-the-middle search, lattice basis reduction, singular series}
+
+\begin{abstract}
+An equal sum of like powers of type $(k,m,n)$ ($1 \le m \le n$) is a
+positive-integer solution of height $H = \max_{i,j}(x_i,y_j)$ to
+$x_1^k + \dots + x_m^k = y_1^k + \dots + y_n^k$, nontrivial if
+$\{x_1,\dots,x_m\} \cap \{y_1,\dots,y_n\} = \emptyset$ and primitive if also
+$\gcd(x_1,\dots,x_m,\allowbreak y_1,\dots,y_n)=1$. Using $\{0,1\}$-valued Fermat
+conservation classes, narrow-strip pruning, coprime slicing, and an
+overflow-checked 256-bit GPU meet-in-the-middle search ($1.21 \times 10^{13}$
+tuple operations; $1.35 \times 10^{13}$ with validation), we establish five
+exhaustive bounds: $(8,1,7)$ and $(8,2,6)$ ($H \le 3{,}500$), $(9,1,9)$,
+$(9,2,8)$, and $(9,3,7)$ ($H \le 500$), $(11,7,7)$ ($H \le 140$), and $(13,8,8)$
+($H \le 100$) have no nontrivial solutions; Chase's $H=966$ identity is the
+unique primitive solution to $(8,3,5)$ ($H \le 3{,}500$); up to swapping sides,
+Ekl's $H=192$ identity for $(9,5,5)$ ($H \le 500$) and Childers' $H=99$ identity
+for $(12,7,7)$ ($H \le 150$) are minimal and unique; and $(9,4,6)$ has three
+primitive solutions ($H \le 500$).
+
+For $12 \le k \le 16$, all-integer de~Weger reduction, weighted
+Schnorr--Euchner \texttt{DeepLLL}, and sparse dual-sign descent on the relation
+lattice $L_{k,N}$ yield $417$ new primitive identities, including $409$ across
+$86$ unrecorded $(k,m,n)$ types. These populate $29$ empty $(k,m)$ cells
+($m \le 16$) in Meyrignac's table, including $21$ symmetric $(k,m,m)$ cells such
+as $(16,16,16)$ at $H=40$ and $(15,15,15)$ at $H=44$, and lower $(16,13)$ from
+$26$ to $25$. We also prove a parity dichotomy for the primitive singular series
+$\Sing^*(k,m,T-m)$ ($T=m+n$) and a determinant-inflation bound on prime-multiple
+sublattices.
+\end{abstract}
+
+\maketitle
+
+%======================================================================
+\section{Introduction and Main Results}\label{sec:intro}
+%======================================================================
+
+For integers $k \ge 4$ and $1 \le m \le n$, let $(k,m,n)$ denote the Diophantine
+equation
+\begin{equation}\label{eq:eslp}
+  x_1^k + x_2^k + \dots + x_m^k = y_1^k + y_2^k + \dots + y_n^k
+\end{equation}
+in positive integers $x_1 \ge \dots \ge x_m \ge 1$ and $y_1 \ge \dots \ge y_n \ge 1$.
+A solution $(\bv{x},\bv{y})$ is \emph{nontrivial} (or \emph{disjoint}) if
+$\{x_1,\dots,x_m\} \cap \{y_1,\dots,y_n\} = \emptyset$, and \emph{primitive} if
+it is nontrivial and $\gcd(x_1,\dots,x_m,y_1,\dots,y_n) = 1$. When $m = n$, we
+identify $(\bv{x},\bv{y})$ with $(\bv{y},\bv{x})$ by orienting $\bv{x} > \bv{y}$
+lexicographically. Its \emph{height} is $H(\bv{x},\bv{y}) = \max(x_1,y_1)$, and
+its \emph{total number of terms} is $T = m + n$. Following Lander, Parkin, and
+Selfridge~\cite{LanderParkinSelfridge1967}, two central computational problems
+for~\eqref{eq:eslp} are determining for each $(k,m)$ the least $n = \nu(k,m)$ for
+which a nontrivial solution exists, and enumerating all primitive solutions to
+$(k,m,n)$ below a given height bound $H(\bv{x},\bv{y}) \le B$.
+
+Euler conjectured in 1769 that $\nu(k,1) \ge k$ for all $k \ge 3$. Lander and
+Parkin~\cite{LanderParkin1966,LanderParkin1967} disproved Euler's conjecture at
+$k=5$ via the $(5,1,4)$ identity $144^5 = 133^5 + 110^5 + 84^5 + 27^5$, and
+Elkies~\cite{Elkies1988} constructed infinitely many primitive solutions to
+$(4,1,3)$, with Frye~\cite{Frye1988} proving
+$422{,}481^4 = 414{,}560^4 + 217{,}519^4 + 95{,}800^4$ minimal by exhaustive search. Lander,
+Parkin, and Selfridge~\cite{LanderParkinSelfridge1967} subsequently conjectured
+that $m + n \ge k$ holds for every nontrivial solution to~\eqref{eq:eslp}.
+Later work introduced sorted-heap meet-in-the-middle
+enumeration~\cite{Ekl1998,Bernstein2001}, distributed modular searches for sixth
+powers~\cite{RestaMeyrignac2003,GerbiczMeyrignacBeckert2011}, parametric
+constructions for small $T$~\cite{Choudhry2016}, and linear-slicing
+constraints~\cite{Asiryan2025}. Although no counterexample to $m + n \ge k$ is
+known, the critical hyperplane $T = m + n = k$ and the near-critical layers
+$T \in \{k+1, k+2, k+3\}$ remain poorly understood for $k \ge 6$.
+
+Recent computational work on~\eqref{eq:eslp} has proceeded along two complementary
+lines. At moderate degrees, targeted and exhaustive searches have resolved several
+individual equations. Braun~\cite{Braun2026} found the fourth known primitive
+solution to $(5,1,4)$ at $x_1 = 1{,}956{,}878$. Pearson~\cite{Pearson2026} found
+the first primitive solution to $(6,1,6)$ ($x_1 = 32{,}673{,}727$), establishing
+$\nu(6,1) \le 6$, while Curran~\cite{Curran2026} verified non-existence for
+$(6,1,5)$ up to $10^7$. Using GPU modular sieving (\texttt{JP\_sieve}),
+Perrenet~\cite{PerrenetPowersums} reported an exhaustive sum-radius search
+$S = \sum_{i=1}^4 x_i^8 < 11{,}677^8$ (covering all heights
+$H \le \lfloor 11{,}677/4^{1/8}\rfloor = 9{,}819$) that recovered only Kuosa's
+$H = 3{,}113$ solution to $(8,4,4)$, and Berg~\cite{PerrenetPowersums} used GPU
+searches to find the first solutions to $(12,7,8)$ ($H \in [206,359]$) and
+$(12,7,9)$.
+
+At higher degrees, attention has returned to the integer relation lattice
+$L_{k,N} = \{\bv{c} \in \Z^N : \sum_{x=1}^N c_x x^k = 0\}$ introduced in
+2000~\cite{ChildersSumsPage2000,MeyrignacEuler}. Childers~\cite{Childers2026}
+combined the General Sieve Kernel (\texttt{G6K} and
+\texttt{G6K-GPU})~\cite{AlbrechtEtAl2019} with multi-weight greedy descent on term
+counts, improving hundreds of entries in Meyrignac's record
+tables~\cite{MeyrignacEuler} across $17 \le k \le 30$ and $33 \le k \le 100$.
+
+A comparison of Meyrignac's archive~\cite{MeyrignacEuler} with Perrenet's
+machine-verified database~\cite{PerrenetPowersums}, which catalogs $10{,}042$
+verified identities for $4 \le k \le 13$ together with nine contributor-reported
+search bounds not independently re-run by the archive, points to two remaining
+gaps. First, exhaustive searches outside symmetric systems at moderate degree
+remain incomplete. For critical eighth powers ($T = k = 8$), Perrenet's reported
+sum-radius search covers only symmetric $(8,4,4)$, leaving no exhaustive height
+bound for $(8,3,5)$, $(8,2,6)$, or $(8,1,7)$. Likewise, no complete enumeration
+has been reported for ninth powers at $T = 10$ (including the open
+Lander--Parkin--Selfridge equation $(9,1,9)$), nor for the symmetric systems
+$(11,7,7)$ (solved at $H = 629$ by N.~Kuosa in November
+2004~\cite{MeyrignacEuler}), $(12,7,7)$ (solved at $H = 99$ by G.~Childers in
+November 2000~\cite{ChildersSumsPage2000,MeyrignacEuler}), and the open system
+$(13,8,8)$. Heuristic GPU hash tables that overwrite entries upon collision are
+suited to finding solutions, but cannot establish non-existence or minimality
+unless every table insertion and match-buffer overflow is tracked.
+
+Second, many $(k,m)$ entries in the intermediate range $12 \le k \le 16$ remain
+unpopulated. Childers' lattice-sieving computation~\cite{Childers2026} did not
+treat $k \le 15$, and its single $N=100$ run at $k=16$ did not improve the
+recorded bounds. Consequently, numerous cells $(k,m)$ with $12 \le k \le 16$ and
+$m \le 16$ in Meyrignac's table still list only derived bounds obtained from an
+identity of type $(k,m',n')$ by adding $i$ equal $k$-th powers to both sides
+without cancellation; such padded identities violate disjointness and leave no
+primitive solution on record for $(k,m'+i)$.
+
+\subsection{Exhaustive search results}
+In Sections~\ref{sec:fermat} and~\ref{sec:gpu} we describe an exact 256-bit
+segmented GPU meet-in-the-middle search that partitions the search space into
+mutually disjoint $\{0,1\}$-valued Fermat prime-power conservation classes,
+restricts unbalanced splits via two-sided narrow-strip inequalities, and detects
+hash or match-buffer saturation via atomic overflow flags that trigger automatic
+re-slicing. Executing this search on an NVIDIA L20 GPU ($48\text{ GiB}$ GDDR6, Ada
+Lovelace \texttt{sm\_89}) over $1.21 \times 10^{13}$ tuple constructions and
+probes across six production runs ($1.35 \times 10^{13}$ including three
+intermediate validation runs summarized in Table~\ref{tab:censuses}), we establish
+the following five results, subject to the standard hardware caveat for GPU
+computations noted in Remark~\ref{rem:hardware}.
+
+\begin{theorem}\label{thm:k8}
+In the range $H(\bv{x},\bv{y}) \le 3{,}500$:
+\begin{enumerate}
+  \item The critical Diophantine equations $(8,1,7)$ and $(8,2,6)$ possess no
+  nontrivial positive integer solutions.
+  \item The critical equation $(8,3,5)$ possesses a unique primitive positive
+  integer solution, namely the identity of height $H = 966$ discovered by
+  S.~I. Chase in 2000~\cite{MeyrignacEuler}:
+  \[
+    966^8 + 539^8 + 81^8 = 954^8 + 725^8 + 481^8 + 310^8 + 158^8.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}\label{thm:k9}
+In the range $H(\bv{x},\bv{y}) \le 500$, across all five ninth-power
+partitions $(9,m,10-m)$ for $1 \le m \le 5$:
+\begin{enumerate}
+  \item The Lander--Parkin--Selfridge equation $(9,1,9)$, together with $(9,2,8)$
+  and $(9,3,7)$, possesses no nontrivial positive integer solutions.
+  \item The symmetric equation $(9,5,5)$ possesses a unique primitive positive
+  integer solution (up to swapping the two sides), showing that Ekl's
+  identity~\cite{Ekl1998} of height $H=192$,
+  \[
+    192^9 + 101^9 + 91^9 + 30^9 + 26^9 = 180^9 + 175^9 + 116^9 + 17^9 + 12^9,
+  \]
+  is minimal and unique among primitive solutions below $500$.
+  \item The equation $(9,4,6)$ possesses exactly three primitive positive integer
+  solutions, of heights $H = 90$ (R.~L. Ekl, 1997~\cite{Ekl1998}), $108$
+  (J.-C. Meyrignac, 2002~\cite{MeyrignacEuler}), and $219$ (J.~Wr\'oblewski,
+  2002~\cite{MeyrignacEuler}):
+  \begin{align*}
+    90^9 + 64^9 + 2\cdot 35^9 &= 86^9 + 80^9 + 62^9 + 43^9 + 27^9 + 16^9,\\
+    108^9 + 93^9 + 66^9 + 15^9 &= 104^9 + 100^9 + 79^9 + 29^9 + 20^9 + 10^9,\\
+    219^9 + 155^9 + 108^9 + 13^9 &= 211^9 + 2\cdot 174^9 + 165^9 + 90^9 + 11^9.
+  \end{align*}
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}\label{thm:k11}
+The symmetric equation $(11,7,7)$ has no nontrivial positive integer solutions
+with $H(\bv{x},\bv{y}) \le 140$ (so its minimal solution height satisfies
+$140 < H_{\min}(11,7,7) \le 629$, via Kuosa's November 2004
+solution~\cite{MeyrignacEuler}).
+\end{theorem}
+
+\begin{theorem}\label{thm:k12}
+In the range $H(\bv{x},\bv{y}) \le 150$, the minimal-term twelfth-power
+equation $(12,7,7)$ possesses a unique primitive positive integer solution (up to
+swapping the two sides), namely the identity of height $H = 99$ discovered by
+G.~Childers in November 2000~\cite{ChildersSumsPage2000,MeyrignacEuler}:
+\begin{multline*}
+  99^{12} + 77^{12} + 74^{12} + 2\cdot 73^{12} + 54^{12} + 30^{12}\\
+  = 95^{12} + 89^{12} + 88^{12} + 48^{12} + 42^{12} + 37^{12} + 3^{12}.
+\end{multline*}
+In particular, $H = 99$ is the minimal height of any nontrivial solution to
+$(12,7,7)$.
+\end{theorem}
+
+\begin{theorem}\label{thm:k13}
+The open equation $(13,8,8)$ has no nontrivial positive integer solutions
+with $H(\bv{x},\bv{y}) \le 100$.
+\end{theorem}
+
+\begin{remark}\label{rem:hardware}
+Every positive identity reported in Theorems~\ref{thm:k8}, \ref{thm:k9},
+\ref{thm:k12}, and~\ref{thm:lattice} and in Appendix~\ref{app:identities} has been
+verified unconditionally in exact integer arithmetic on the host CPU. By
+contrast, as in other large-scale GPU computations in number theory, the
+non-existence and minimality assertions in Theorems~\ref{thm:k8}--\ref{thm:k13}
+rely on the physical execution of an uncertified cloud GPU (an NVIDIA L20 without
+end-to-end formal hardware verification). At the software level, silent data loss
+is guarded against by device-side atomic overflow flags
+(Proposition~\ref{prop:overflow}), host-side 256-bit verification of all hash
+matches, bit-for-bit regression tests of the shared pruning and re-slicing logic
+against naive CPU enumeration, and nested consistency runs
+($[1,2{,}000] \subset [1,3{,}500]$ at $k=8$, $[1,135] \subset [1,150]$ at $k=12$,
+and $[1,90] \subset [1,100]$ at $k=13$; see Section~\ref{sec:validation}).
+\end{remark}
+
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Summary of overflow-checked GPU exhaustive searches executed on an NVIDIA
+L20 ($48\text{ GiB}$ VRAM). Side-2 and Side-1 counts record cumulative GPU
+operations, including slices re-executed after \texttt{overflow\_flag} refinement
+(Proposition~\ref{prop:overflow}); for symmetric systems ($m=n$), self-collisions
+are swept directly across the hash table with zero Side-1 probes.}\label{tab:censuses}
+\begin{tabular}{@{}lrrrrrl@{}}
+\toprule
+System(s) $(k,m,n)$ & $H$ & Classes & Side-2 built & Side-1 probes & Time (s) & Sols \\
+\midrule
+$(8,1,7){+}(8,2,6){+}(8,3,5)$ & $2{,}000$ & $60$ & $6.268 \times 10^{11}$ & $3.799 \times 10^{11}$ & $626.2$ & $1$ \\
+$(8,1,7){+}(8,2,6){+}(8,3,5)$ & $3{,}500$ & $60$ & $6.289 \times 10^{12}$ & $3.612 \times 10^{12}$ & $6{,}590.1$ & $1$ \\
+$(9,5,5)$ & $500$ & $2$ & $2.657 \times 10^{11}$ & $0$ & $202.5$ & $1$ \\
+$(9,1,9){+}\cdots{+}(9,4,6)$ & $500$ & $2$ & $2.657 \times 10^{11}$ & $2.724 \times 10^{11}$ & $2{,}750.1$ & $3$ \\
+$(11,7,7)$ & $140$ & $2$ & $3.348 \times 10^{11}$ & $0$ & $570.1$ & $0$ \\
+$(12,7,7)$ & $135$ & $2{,}171$ & $2.322 \times 10^{11}$ & $0$ & $309.2$ & $1$ \\
+$(12,7,7)$ & $150$ & $2{,}171$ & $4.236 \times 10^{11}$ & $0$ & $504.3$ & $1$ \\
+$(13,8,8)$ & $90$ & $2$ & $1.445 \times 10^{11}$ & $0$ & $282.2$ & $0$ \\
+$(13,8,8)$ & $100$ & $2$ & $6.561 \times 10^{11}$ & $0$ & $2{,}622.2$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Weighted lattice searches and local obstructions}
+In Section~\ref{sec:lattice} we study the integer relation lattice $L_{k,N}$ for
+$12 \le k \le 16$. Unweighted Euclidean reduction and spherical lattice sieving
+favor balanced relations in the isotropic $\ell_2$ ball and tend to remain within
+zero-moment Fermat sublattices. Applying all-integer de~Weger LLL
+reduction~\cite{deWeger1987} followed by multi-threaded Schnorr--Euchner
+\texttt{DeepLLL}~\cite{SchnorrEuchner1994} under randomized diagonal inner
+products $\langle \bv{u},\bv{v}\rangle_{\bv{W}} = \sum_{x=1}^N W_x u_x v_x$,
+together with a sparse dual-sign implementation of greedy descent and
+tie-pool combination, yields the following result.
+
+\begin{theorem}\label{thm:lattice}
+For $12 \le k \le 16$, weighted \texttt{DeepLLL} reduction and sparse dual-sign
+descent on $L_{k,N}$ yield $417$ previously unrecorded primitive identities,
+including $409$ across $86$ distinct $(k,m,n)$ types absent from Meyrignac's
+archive \texttt{database.txt}~\cite{MeyrignacEuler}. These identities populate $29$
+previously empty $(k,m)$ cells ($m \le 16$) in \texttt{database.txt}, including
+$21$ symmetric $(k,m,m)$ cells that previously carried only non-disjoint derived
+bounds: $(12,m,m)$ for $9 \le m \le 16$, $(13,m,m)$ for $11 \le m \le 16$,
+$(14,m,m)$ for $14 \le m \le 16$, $(15,13,13)$, $(15,15,15)$, $(15,16,16)$, and
+$(16,16,16)$ at height $H=40$. They also lower the least primitive $n$ recorded in
+\texttt{database.txt} for $(16,13)$ from $26$ to $25$. One minimal-height
+primitive identity for each of the $86$ new $(k,m,n)$ types is verified in exact
+integer arithmetic and listed in Appendix~\ref{app:identities}.
+\end{theorem}
+
+Two further results clarify the arithmetic obstructions governing these searches.
+Proposition~\ref{prop:det} shows that restricting the base set to
+$\{1\} \cup \{\ell j : 1 \le j \le N-1\}$ in order to relax the Fermat congruence
+modulo a prime $\ell$ with $(\ell-1)\mid k$ multiplies the determinant of the
+relation lattice by $\asymp \ell^k$ and forces $c_1 \equiv 0 \pmod{\ell^k}$ (for
+example, $17^{16} \approx 4.87 \times 10^{19}$ at $k=16$). In
+Section~\ref{sec:hl}, Proposition~\ref{prop:dichotomy} establishes a parity
+dichotomy for the primitive Hardy--Littlewood singular series
+$\Sing^*(k,m,T-m)$: for odd $k$, $\Sing^*(k,m,T-m)$ is constant across all
+partitions $1 \le m \le \lfloor T/2\rfloor$, whereas for even $k$ it decreases
+strictly as $m$ decreases from $\lfloor T/2\rfloor$ to $1$.
+
+The remainder of the paper is organized as follows. Section~\ref{sec:fermat}
+characterizes all $\{0,1\}$-valued Fermat prime-power moduli
+(Lemma~\ref{lem:fermat}), derives the orthogonal conservation-class decomposition
+(Proposition~\ref{prop:decomp}), and proves the completeness of top-$d$
+narrow-strip pruning (Proposition~\ref{prop:strip}). Section~\ref{sec:gpu}
+describes the 256-bit segmented GPU hash-table search, coprime slice-prime
+selection (Lemma~\ref{lem:slice}), overflow-checked re-slicing
+(Proposition~\ref{prop:overflow}), and validation against unpruned enumeration.
+Section~\ref{sec:lattice} treats weighted \texttt{DeepLLL} reduction and sparse
+dual-sign descent on $L_{k,N}$ and proves the determinant-inflation bound on
+prime-multiple sublattices (Proposition~\ref{prop:det}). Section~\ref{sec:hl}
+proves the parity dichotomy for $\Sing^*(k,m,T-m)$
+(Proposition~\ref{prop:dichotomy}) and compares the Hardy--Littlewood
+expectations with the exhaustive counts of Theorems~\ref{thm:k8}--\ref{thm:k13}.
+
+%======================================================================
+\section{Fermat Conservation Classes and Narrow-Strip Pruning}\label{sec:fermat}
+%======================================================================
+
+\subsection{Cauchy--Davenport saturation of naive modular bitmaps}
+In classical meet-in-the-middle searches for~\eqref{eq:eslp} with total terms
+$T = m + n$, one splits the variables into two halves of sizes $s_1 = \lfloor T/2\rfloor$
+and $s_2 = T - s_1 = \lceil T/2\rceil$. A natural idea is to choose auxiliary
+primes $p$ and precompute a bitmap of the $s_2$-fold sumset of $k$-th power
+residues $A_p = \{x^k \bmod p : 0 \le x < p\} \subseteq \Z/p\Z$ to filter Side-1
+queries before probing memory.
+
+Unconditioned sumset bitmaps saturate rapidly as $s_2$ grows. Indeed, for an
+odd prime $p$ with $g = \gcd(k,p-1)$, the image $A_p$ has size $1 + (p-1)/g$,
+and the Cauchy--Davenport theorem gives
+\[
+  |s_2 A_p| \ge \min\!\Bigl(p,\; s_2\Bigl(1 + \frac{p-1}{g}\Bigr) - s_2 + 1\Bigr)
+  = \min\!\Bigl(p,\; 1 + \frac{s_2(p-1)}{g}\Bigr).
+\]
+Whenever $s_2 \ge g$ (and in particular for every odd prime with $A_p \ne \{0,1\}$
+once $s_2 \ge k$), we obtain $|s_2 A_p| = p$, so the unconditioned bitmap is all
+ones; even when $A_q = \{0,1\}$, $\{0,1\} \subseteq A_q$ forces $|s_2 A_q| = q$
+once $s_2 \ge q - 1$. What avoids sumset growth is \emph{conditioning on
+divisibility}: when a prime-power modulus $q = p^e$ satisfies $x^k \bmod q \in
+\{0,1\}$ according as $p \mid x$ or $p \nmid x$, partitioning $[1,H]$ into
+multiples and non-multiples of $p$ makes $x^k \bmod q$ constant on each part, so
+any fixed $s_2$-multiset of part types collapses to a single residue modulo $q$
+for every $s_2 \ge 1$ (whereas if $g < p - 1$, the unit part $p \nmid x$ still
+attains $(p-1)/g \ge 2$ residues whose sumsets saturate modulo $p$).
+
+\subsection{Orthogonal Fermat prime-power conservation classes}
+We begin by characterizing all prime-power moduli for which $k$-th powers lie in
+$\{0,1\}$.
+
+\begin{lemma}\label{lem:fermat}
+Let $k \ge 4$ be an integer, $p$ a prime, and $q = p^e$ ($e \ge 1$). The
+congruence
+\begin{equation}\label{eq:binary_mod}
+  x^k \equiv \begin{cases}
+    0 \pmod{q} & \text{if } p \mid x,\\
+    1 \pmod{q} & \text{if } p \nmid x
+  \end{cases}
+\end{equation}
+holds for all $x \in \Z$ if and only if $e \le k$ and $\lambda(p^e) \mid k$,
+where $\lambda(p^e)$ is Carmichael's function: $\lambda(2)=1$, $\lambda(4)=2$,
+$\lambda(2^e)=2^{e-2}$ for $e \ge 3$, and $\lambda(p^e) = p^{e-1}(p-1)$ for odd
+primes $p$.
+\end{lemma}
+
+\begin{proof}
+If $p \mid x$, write $x = p u$; then $x^k = p^k u^k \equiv 0 \pmod{p^e}$ holds
+for all $u \in \Z$ (in particular $u=1$) if and only if $k \ge e$. If $p \nmid x$,
+$x$ ranges over the unit group $(\Z/p^e\Z)^\times$ of exponent $\lambda(p^e)$, so
+$x^k \equiv 1 \pmod{p^e}$ holds for all units $x$ if and only if
+$\lambda(p^e) \mid k$.
+\end{proof}
+
+Notice that for odd $k$, $(-1)^k = -1$, so $\lambda(p^e) \mid k$ holds exclusively
+for $q = 2$ ($p=2, e=1$). For even $k$, however, large prime-power moduli arise:
+for $k = 8$, Lemma~\ref{lem:fermat} gives $(p,q) \in \{(2,32),(5,5),(3,3)\}$
+with joint modulus $M_0^*(8) = 32 \cdot 5 \cdot 3 = 480$; for $k=12$,
+it gives $(p,q) \in \{(2,16),(3,9),(13,13),(7,7),(5,5)\}$, of which our
+implementation retains the four largest prime-power moduli $16, 13, 9, 7$ of
+product $13{,}104$.
+
+Let $\{(p_1,q_1),\dots,(p_r,q_r)\}$ be distinct prime-power Fermat moduli
+satisfying~\eqref{eq:binary_mod} for exponent $k$. Partition the search interval
+$[1,H]$ into $2^r$ pairwise disjoint coprimality buckets $B_\tau$
+($\tau \in \{0,1\}^r$):
+\[
+  B_\tau = \bigl\{x \in [1,H] : \mathbf{1}_{p_j \nmid x} = \tau_j \text{ for } 1 \le j \le r\bigr\}.
+\]
+For any multiset or sequence of bucket labels $\bv{\tau} = (\tau^{(1)},\dots,\tau^{(\ell)})$
+with $\tau^{(i)} \in \{0,1\}^r$, define its modular weight vector
+$\bv{\sigma}(\bv{\tau}) \in \prod_{j=1}^r (\Z/q_j\Z)$ by
+$\sigma_j(\bv{\tau}) = \bigl(\sum_{i=1}^\ell \tau^{(i)}_j\bigr) \bmod q_j$.
+
+\begin{proposition}\label{prop:decomp}
+Fix $k \ge 4$, total term count $T \ge 4$, $s_1 = \lfloor T/2\rfloor$, and
+$s_2 = T - s_1$. For any partition $(m,n)$ with $m + n = T$, $1 \le m \le s_1$,
+and $d = s_1 - m \ge 0$, rewrite~\eqref{eq:eslp} in balanced signed form
+\begin{equation}\label{eq:signed_split}
+  \sum_{i=1}^m x_i^k - \sum_{j=1}^d y_j^k = \sum_{u=d+1}^n y_u^k.
+\end{equation}
+Then:
+\begin{enumerate}
+  \item Every solution to~\eqref{eq:signed_split} with $x_i \in B_{\alpha^{(i)}}$,
+  $y_j \in B_{\beta^{(j)}}$ ($1 \le j \le d$), and $y_u \in B_{\gamma^{(u)}}$
+  ($d+1 \le u \le n$) satisfies the exact conservation law
+  \begin{equation}\label{eq:conservation}
+    \bv{\sigma}(\bv{\alpha}) - \bv{\sigma}(\bv{\beta})
+    \equiv \bv{\sigma}(\bv{\gamma})
+    \pmod{(q_1,\dots,q_r)}.
+  \end{equation}
+  \item Grouping all non-decreasing $s_2$-tuples of bucket types $\bv{\gamma}$
+  and all Side-1 tasks $(m, \bv{\alpha}, \bv{\beta})$ across every
+  target partition $(m,T-m)$ by their common residue vector
+  $\bv{s} \in \prod_{j=1}^r (\Z/q_j\Z)$ partitions the search space
+  into mutually disjoint conservation classes $\mathcal{C}_{\bv{s}}$ such that, in
+  a single pass over $\{\mathcal{C}_{\bv{s}}\}$, every unordered $s_2$-tuple
+  $(y_{d+1},\dots,y_n) \in [1,H]^{s_2}$ is constructed and inserted into the hash
+  table at most once across all $(m,T-m)$ simultaneously.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+By Lemma~\ref{lem:fermat}, $z^k \equiv \tau_j \pmod{q_j}$ for every $z \in B_\tau$
+and every $1 \le j \le r$. Reducing~\eqref{eq:signed_split} modulo $q_j$ immediately
+yields~\eqref{eq:conservation}. Next, because $\{B_\tau : \tau \in \{0,1\}^r\}$
+partitions $[1,H]$, any unordered $s_2$-tuple $\{y_{d+1},\dots,y_n\} \subseteq [1,H]$
+has a uniquely determined sorted multiset of bucket labels
+$\bv{\gamma} = (\gamma^{(d+1)} \le \dots \le \gamma^{(n)})$ (breaking ties
+within the same bucket $B_\tau$ by $y_u \ge y_{u+1}$). Since $\bv{\gamma}$
+maps to a unique residue vector $\bv{s} = \bv{\sigma}(\bv{\gamma})$,
+each unordered $s_2$-tuple belongs to exactly one conservation class
+$\mathcal{C}_{\bv{s}}$ and is enumerated once, serving all Side-1 tasks
+$(m,\bv{\alpha},\bv{\beta})$ (across every target $m \le s_1$)
+whose residue difference $\bv{\sigma}(\bv{\alpha}) -
+\bv{\sigma}(\bv{\beta}) \bmod \bv{q}$ equals $\bv{s}$.
+\end{proof}
+
+\begin{remark}\label{rem:pruning}
+In the finite-$H$ schedule assembled by \texttt{build\_mitm\_\allowbreak schedule},
+three reductions are applied before launching the GPU kernels without discarding
+any primitive solution in $[1,H]$. First, any bucket $B_\tau$ that is empty on
+$[1,H]$ is omitted; at $k=12$ and $H=150$, for instance, multiples of $182$,
+$273$, and $546$ exceed $H$, leaving $13$ non-empty buckets out of $2^4=16$.
+Second, whenever $\max(m,n) < q_j$, congruence~\eqref{eq:conservation} modulo
+$q_j$ cannot wrap around and therefore holds as an integer equality
+$\tilde{\sigma}_j(\bv{\alpha}) - \tilde{\sigma}_j(\bv{\beta}) =
+\tilde{\sigma}_j(\bv{\gamma}) \ge 0$ between the unreduced unit counts
+$\tilde{\sigma}_j \in [0,\max(m,n)]$; Side-1 tasks with
+$\tilde{\sigma}_j(\bv{\alpha}) < \tilde{\sigma}_j(\bv{\beta})$ are eliminated.
+Third, when $\max(m,n) < q_j$, any asymmetric Side-1 task ($m < n$) with
+$\tilde{\sigma}_j(\bv{\alpha}) = 0$, or any symmetric class ($m = n$) with
+$s_j = \tilde{\sigma}_j(\bv{\gamma}) = 0$, forces
+$\tilde{\sigma}_j(\bv{\alpha}) = \tilde{\sigma}_j(\bv{\beta}) =
+\tilde{\sigma}_j(\bv{\gamma}) = 0$. Every term on both sides of~\eqref{eq:eslp}
+is then divisible by $p_j$, so omitting such tasks removes only $p_j$-imprimitive
+solutions; any conservation class left with neither an active symmetric sweep nor
+surviving Side-1 tasks is omitted altogether.
+\end{remark}
+
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{2.9pt}
+\caption{Active $\{0,1\}$-valued Fermat prime-power moduli ($r \le 4$), height
+bound $H$, active conservation classes $|\{\mathcal{C}_{\bv{s}}\}|$, Side-2
+bucket multisets ($R_2$), and Side-1 tasks ($S_1$) in our GPU schedules.}\label{tab:moduli}
+\begin{tabular}{@{}lrlrrrr@{}}
+\toprule
+System family & $H$ & Moduli $(p_j,q_j)$ & $\prod q_j$ & Classes & $R_2$ & $S_1$ \\
+\midrule
+$k=8,\; T=8$ ($m\le 3$) & $3{,}500$ & $(2,32),(5,5),(3,3)$ & $480$ & $60$ & $295$ & $3{,}232$ \\
+$k=9,\; T=10$ ($m=5$) & $500$ & $(2,2)$ & $2$ & $2$ & $6$ & $0$ \\
+$k=9,\; T=10$ ($m\le 4$) & $500$ & $(2,2)$ & $2$ & $2$ & $6$ & $82$ \\
+$k=11,\; (11,7,7)$ & $140$ & $(2,2)$ & $2$ & $2$ & $8$ & $0$ \\
+$k=12,\; (12,7,7)$ & $150$ & $(2,16),(13,13),(3,9),(7,7)$ & $13{,}104$ & $2{,}171$ & $48{,}525$ & $0$ \\
+$k=13,\; (13,8,8)$ & $100$ & $(2,2)$ & $2$ & $2$ & $9$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:moduli} illustrates the effect of grouping by the residue vector
+$\bv{s}$ rather than by individual bucket multisets $\bv{\gamma}$. For $(12,7,7)$
+at $H=150$, $48{,}525$ distinct bucket multisets merge into $2{,}171$
+conservation classes without cross-multiset re-probing; for $k=8$ and $T=8$, all
+three critical equations $(8,1,7)$, $(8,2,6)$, and $(8,3,5)$ share the same $60$
+Side-2 hash tables.
+
+\subsection{Top-\texorpdfstring{$d$}{d} canonicalization and narrow-strip pruning}
+When $m < n$ so that $d = s_1 - m > 0$, transferring an arbitrary $d$-subset of
+$\{y_1,\dots,y_n\}$ to Side~1 in~\eqref{eq:signed_split} would both multiply the
+work by $\binom{n}{d}$ and allow negative Side-1 sums. Instead, we canonically
+transfer the \emph{largest $d$ right-hand bases} $y_1 \ge y_2 \ge \dots \ge y_d$.
+
+\begin{proposition}\label{prop:strip}
+Let $(\bv{x},\bv{y})$ be any positive integer solution to~\eqref{eq:eslp}
+with $x_1 \ge \dots \ge x_m \ge 1$ and $y_1 \ge \dots \ge y_n \ge 1$, where
+$1 \le m < n$, $s_1 = \lfloor(m+n)/2\rfloor$, $d = s_1 - m \ge 1$, and
+$s_2 = n - d \ge 1$. For each $1 \le t \le d$, define the partial residual
+\[
+  S_t = \sum_{i=1}^m x_i^k - \sum_{j=1}^{t-1} y_j^k.
+\]
+Then $(\bv{x},\bv{y})$ necessarily satisfies:
+\begin{enumerate}
+  \item For every $1 \le t \le d$, $S_t > 0$ and
+  \begin{equation}\label{eq:narrow_strip}
+    \frac{S_t}{n - t + 1} \le y_t^k < S_t,
+  \end{equation}
+  together with $y_t \le y_{t-1}$ when $t \ge 2$.
+  \item The final Side-1 residual $S_{d+1} = S_d - y_d^k > 0$ equals
+  $\sum_{u=d+1}^n y_u^k$, and the maximum Side-2 base $y_{d+1} = \max_{u > d} y_u$
+  satisfies
+  \begin{equation}\label{eq:seam}
+    y_{d+1} \le y_d.
+  \end{equation}
+\end{enumerate}
+Conversely, enumerating only ordered tuples $(x_1,\dots,x_m; y_1,\dots,y_d)$
+obeying~\eqref{eq:narrow_strip} and matching $S_{d+1}$ against Side-2 multisets
+$\{y_{d+1},\dots,y_n\}$ obeying~\eqref{eq:seam} recovers every solution to
+$(k,m,n)$ in $[1,H]$ without omission.
+\end{proposition}
+
+\begin{proof}
+Since $(\bv{x},\bv{y})$ solves~\eqref{eq:eslp}, for each $1 \le t \le d$
+we have
+\[
+  S_t = y_t^k + y_{t+1}^k + \dots + y_n^k.
+\]
+Because $n - t + 1 \ge s_2 + 1 \ge 2$ and $y_u \ge 1$ for all $u$, we have
+$y_t^k < y_t^k + \sum_{u=t+1}^n y_u^k = S_t$. On the other hand, since
+$y_t \ge y_{t+1} \ge \dots \ge y_n$, each of the $n - t + 1$ summands is at most
+$y_t^k$, so $S_t \le (n - t + 1) y_t^k$, establishing~\eqref{eq:narrow_strip}.
+At $t = d$, $S_{d+1} = \sum_{u=d+1}^n y_u^k > 0$, and the ordering
+$y_1 \ge \dots \ge y_d \ge y_{d+1} \ge \dots \ge y_n$ directly gives~\eqref{eq:seam}.
+Since every solution admits a non-increasing sorting of $\bv{x}$ and
+$\bv{y}$ that satisfies~\eqref{eq:narrow_strip} and~\eqref{eq:seam}, no
+solution can be pruned.
+\end{proof}
+
+At $k = 8$ and $(8,1,7)$ ($m=1, d=3$), condition~\eqref{eq:narrow_strip} restricts
+$y_1$ to the interval $7^{-1/8} x_1 \approx 0.784\,x_1 \le y_1 < x_1$, pruning
+more than $78\%$ of the $y_1$ range before $y_2$ and $y_3$ are generated, and
+similarly restricts $y_2$ and $y_3$ to narrow intervals determined by $S_2$ and
+$S_3$.
+
+%======================================================================
+\section{Segmented GPU Meet-in-the-Middle Search}\label{sec:gpu}
+%======================================================================
+
+\subsection{Exact 256-bit arithmetic and hash-table representation}
+All $k$-th power evaluations and sum accumulations on both CPU and GPU are
+performed in a custom header-only, heap-free 256-bit unsigned integer type
+\texttt{u256} ($4 \times 64$-bit limbs in little-endian order). For every
+meet-in-the-middle search in this paper ($k \le 13, H \le 3{,}500, T \le 16$),
+the largest possible power sum satisfies
+\[
+\begin{aligned}
+  T \cdot H^k &\le \max(8 \cdot 3{,}500^8,\; 14 \cdot 150^{12},\; 16 \cdot 100^{13})\\
+  &\approx 1.802 \times 10^{29} \ll 2^{256} \approx 1.158 \times 10^{77}
+\end{aligned}
+\]
+(and all Section~\ref{sec:lattice} lattice-search and validation sums remain
+below $10^{46}$), so 256-bit arithmetic never overflows.
+
+In GPU global memory, the open-addressing hash table holds
+$M_{\mathrm{slots}} = 2^b$ ($18 \le b \le 31$) aligned 16-byte slots
+(\texttt{HashSlot}). Each slot stores a 64-bit key word equal to the power sum
+modulo $2^{64}$, with $2^{64}-1$ mapped to $2^{64}-2$ via \texttt{sanitize\_key}
+so that no valid sum coincides with the empty sentinel \texttt{EMPTY\_KEY}
+$= 2^{64}-1$. Its 64-bit payload packs the final two Side-2 bases
+$b_{\mathrm{last}}, b_{\mathrm{prev}} \le 65{,}535$ ($2 \times 16$ bits) together
+with a 32-bit index into the host-enumerated $(s_2 - 2)$-prefix table
+($< 2^{32}$ prefixes per class; at most $8.34 \times 10^8$ in
+Table~\ref{tab:censuses}); the seam
+condition~\eqref{eq:seam} is checked on the host when 64-bit key matches are
+unpacked, whereas the companion CPU engine stores $\max(R_2)$ directly in a
+24-byte \texttt{TableEntry}. At the maximum setting $b_{\max} = 31$, the table
+occupies $32\text{ GiB}$ within the $44.4\text{ GiB}$ ($45{,}457\text{ MiB}$)
+usable global memory of an NVIDIA L20 GPU. To avoid clearing a multi-gigabyte
+array for small conservation classes, the active slice capacity
+$2^b \in [2^{18}, 2^{b_{\max}}]$ is chosen per class as the smallest power of two
+at least $\max(2^{18},\; 2.0\,\widehat{N}_{R_2}/P_{\mathrm{slice}})$ (capped at
+$2^{b_{\max}}$), keeping sparse classes inside the L20's $48\text{ MiB}$ L2
+cache.
+
+\subsection{Coprime slice primes and overflow-checked probing}
+To bound linear-probe cluster lengths below the hard per-slice insertion cap
+$N_{\max} = \lfloor 0.65\,M_{\mathrm{slots}}\rfloor$, whenever a conservation
+class $\mathcal{C}_{\bv{s}}$ has expected Side-2 cardinality
+$\widehat{N}_{R_2} > 0.80\,N_{\max}$ ($\approx 0.52\,M_{\mathrm{slots}}$, leaving
+$20\%$ headroom for residue-class variance), we partition the class into
+$P_{\mathrm{slice}}$ independent passes $\nu \in \{0,1,\dots,P_{\mathrm{slice}}-1\}$
+using a prime $P_{\mathrm{slice}} \notin \{p_1,\dots,p_r\}$, building only Side-2
+tuples with $\bigl(\sum_{u=d+1}^n y_u^k\bigr) \bmod P_{\mathrm{slice}} = \nu$ and
+probing only Side-1 residuals with $S_{d+1} \bmod P_{\mathrm{slice}} = \nu$.
+
+\begin{lemma}\label{lem:slice}
+Let $P_{\mathrm{slice}} \notin \{p_1,\dots,p_r\}$ be an odd prime chosen so that
+$\gcd(k, P_{\mathrm{slice}}-1)$ is minimal (namely $1$ for odd $k$, and $2$ for
+even $k$). Then $\gcd\bigl(P_{\mathrm{slice}}, \prod_{j=1}^r q_j\bigr) = 1$, and
+the map $x \mapsto x^k \bmod P_{\mathrm{slice}}$ is a bijection on
+$\Z/P_{\mathrm{slice}}\Z$ for odd $k$ and two-to-one on
+$(\Z/P_{\mathrm{slice}}\Z)^\times$ for even $k$.
+\end{lemma}
+
+Requiring $P_{\mathrm{slice}} \notin \{p_1,\dots,p_r\}$ ensures by the Chinese
+Remainder Theorem that slicing modulo $P_{\mathrm{slice}}$ is independent of the
+conservation congruences modulo $q_1,\dots,q_r$, while minimizing
+$\gcd(k, P_{\mathrm{slice}}-1)$ avoids the concentration of sums in slice $0$
+that arises when $P_{\mathrm{slice}}-1$ shares a large factor with $k$. At $k=8$,
+for instance, $8$-th powers modulo $17$ or $41$ occupy only three or six residue
+classes in $\Z/p\Z$ (two or five nonzero unit classes). Because local arithmetic
+correlations can still cause an individual slice $\nu$ or linear-probe cluster to
+reach capacity, completeness is enforced through a device-side overflow check.
+
+\begin{proposition}\label{prop:overflow}
+Suppose every GPU hash-insertion thread and every probe or self-collision thread
+obeys the following protocol on a device-resident bitmask \texttt{overflow\_flag}:
+\begin{enumerate}
+  \item During Side-2 insertion with linear-probe limit $L_{\max} = 96$ and
+  atomic insertion counter \texttt{inserted\_count}, if the pre-increment
+  insertion count reaches $N_{\max}$ or a key exceeds $L_{\max}$ probes, the
+  thread sets a bit in \texttt{overflow\_flag} via an atomic bitwise OR.
+  \item During Side-1 probing (or symmetric $m=n$ self-collision sweeping) into a
+  match buffer of capacity $C_{\max}$, if the match index reaches $C_{\max}$, the
+  thread sets a bit in \texttt{overflow\_flag} via an atomic bitwise OR.
+  \item After synchronizing device execution across all slices of class
+  $\mathcal{C}_{\bv{s}}$, the host commits $\mathcal{C}_{\bv{s}}$ to the
+  persistent checkpoint only if $\text{\texttt{overflow\_flag}} = 0$; otherwise,
+  all tentative buffer state for $\mathcal{C}_{\bv{s}}$ is discarded,
+  $P_{\mathrm{slice}}$ is replaced by the next minimal-GCD prime outside
+  $\{p_1,\dots,p_r\}$ exceeding $2 P_{\mathrm{slice}}$, and $\mathcal{C}_{\bv{s}}$
+  is re-executed from slice $\nu = 0$.
+\end{enumerate}
+Then upon normal termination across all conservation classes, no Side-2 tuple and
+no Side-1 match is dropped, and the output set of verified primitive identities
+(after cancelling common bases, checking exact \texttt{u256} equality, and
+verifying $\gcd = 1$) is complete on $[1,H]$.
+\end{proposition}
+
+\begin{proof}
+Fix any conservation class $\mathcal{C}_{\bv{s}}$ and slice $\nu$. If
+$\text{\texttt{overflow\_flag}} = 0$ at class completion, every generated Side-2
+tuple in slice $\nu$ was written to a table slot within $< L_{\max}$ linear
+probes from its home index $h_0 = \mathrm{mix64}(\text{key}) \bmod 2^b$. Because
+the probe kernel walks $(h_0 + t) \bmod 2^b$ continuously until encountering
+either \texttt{EMPTY\_KEY} (never skipped during insertion) or $L_{\max}$ steps
+(never reached by any inserted key), every matching Side-2 slot is visited. For
+symmetric $m=n$, our race-free kernel \texttt{sweep\_self\_collisions\_kernel}
+assigns one GPU thread to each occupied slot $i$, recomputes its home index $h_0$,
+and walks circularly $(h_0 + t) \bmod 2^b$ ($0 \le t < L_{\max}$) until reaching
+slot $i$, pairing $i$ exclusively with equal-key slots strictly earlier in its
+circular probe chain (including clusters wrapping past $2^b - 1$ to $0$) and thus
+visiting every unordered equal-key pair $\{i,j\}$ at most once without omission.
+Since $\text{\texttt{overflow\_flag}} = 0$ also guarantees that the match buffer
+did not saturate, every candidate pair was unpacked on the host and checked in
+exact 256-bit arithmetic. Combining this with Propositions~\ref{prop:decomp}
+and~\ref{prop:strip} recovers all primitive solutions in $[1,H]$. Finally,
+taking $H = B$ for each search bound $B$ in Theorems~\ref{thm:k8}--\ref{thm:k13},
+because dividing any nontrivial solution $(\bv{x},\bv{y})$ with
+$H(\bv{x},\bv{y}) \le B$ by $g = \gcd(\bv{x},\bv{y}) \ge 1$ produces a primitive
+solution $(\bv{x}/g,\bv{y}/g)$ of height $H(\bv{x},\bv{y})/g \le B$, the absence
+of primitive solutions in Theorems~\ref{thm:k8}(1), \ref{thm:k9}(1),
+\ref{thm:k11}, and~\ref{thm:k13} rules out all imprimitive nontrivial solutions
+in $[1,B]$ as well, completing the proof of Theorems~\ref{thm:k8}--\ref{thm:k13}.
+\end{proof}
+
+\subsection{Cross-checks against unpruned enumeration}\label{sec:validation}
+Prior to production runs, the shared Fermat-conservation, narrow-strip, and
+overflow re-slicing logic in \texttt{CpuMitmEngine} was checked against naive
+unpruned enumeration in \texttt{tests/test\_exactness.cpp} across $(4,2,2)$ at
+$H \le 165$, $(5,1,4)$ at $H \le 150$, $(6,3,3)$ at $H \le 30$, $(6,3,4)$ at
+$H \le 95$, $(7,3,5)$ at $H \le 25$ and $H \le 100$, and $(7,2,6)$ at
+$H \le 35$, using artificially small table capacities ($8$ to $70$ entries on
+the overflow-stress suites) that forced $27$ overflow re-slicings and agreed
+bit-for-bit with unpruned enumeration. On the L20 GPU, \texttt{cuda\_eslp} ($T \ge 6$) reproduced
+the known minimal solutions to $(7,4,4)$ ($H=149$, $0.026\text{ s}$), $(8,3,5)$
+($H=966$, found identically at $H \le 2{,}000$ and $H \le 3{,}500$), and
+$(12,7,7)$ ($H=99$, found identically at $H \le 135$ and $H \le 150$). Every
+output file in Table~\ref{tab:censuses} was also checked independently by a
+standalone Python arbitrary-precision script.
+
+Across the production runs in Table~\ref{tab:censuses}, sustained end-to-end
+throughput varies considerably with recursion depth and partition geometry. On
+$k=8$ at $H \le 3{,}500$ ($s_2 = 4$) and symmetric $(9,5,5)$ at $H \le 500$
+($s_2 = 5$), the GPU sustains $1.50 \times 10^9$ combined tuple operations per
+second and $1.31 \times 10^9$ Side-2 tuples per second, respectively, and
+$(12,7,7)$ at $H \le 150$ sustains $8.40 \times 10^8$ Side-2 tuples per second
+across its $2{,}171$ conservation classes. By contrast, on $(13,8,8)$ at $H \le 100$, where $s_2 = 8$ gives
+$\binom{107}{8} = 3.26 \times 10^{11}$ unique $8$-multisets, three
+$P_{\mathrm{slice}}$ refinements ($149 \to 307 \to 617$ on Class~$0$ and
+$149 \to 307$ on Class~$1$) raise the build total to $6.56 \times 10^{11}$
+cumulative insertions, and host-to-device $6$-tuple prefix enumeration lowers
+sustained throughput to $2.50 \times 10^8$ cumulative Side-2 insertions per
+second. Meanwhile, the asymmetric ninth-power run $(9,1,9)+\dots+(9,4,6)$
+averages $1.96 \times 10^8$ combined operations per second because narrow-strip
+Side-1 generation evaluates integer ninth-root bounds at up to $d=4$ nested
+levels.
+
+%======================================================================
+\section{Weighted Lattice Reduction and Prime-Multiple Sublattices}\label{sec:lattice}
+%======================================================================
+
+\subsection{Integer kernel basis and weighted DeepLLL reduction}
+For $k \ge 12$ and $N \ge 50$, let $\bv{v} = (1^k, 2^k, \dots, N^k) \in \Z^N$
+and consider the rank-$(N-1)$ relation lattice
+\[
+  L_{k,N} = \bigl\{\bv{c} \in \Z^N : \langle \bv{c}, \bv{v}\rangle = 0\bigr\}.
+\]
+Because $N^k$ reaches $10^{35}$ for $k=16, N=150$, standard floating-point LLL
+embeddings incur severe precision loss. Instead, starting from the exact
+$\Z$-basis $\bv{e}_x - x^k \bv{e}_1$ ($2 \le x \le N$), we apply
+de~Weger's all-integer Gram--Schmidt LLL algorithm~\cite{deWeger1987} with
+Lov\'asz parameter $\delta_{\mathrm{L}} = 99/100$ in exact Python
+arbitrary-precision integers, producing an initial reduced basis
+$B_0 \in \Z^{(N-1)\times N}$ whose entries satisfy
+$\max_{i,x}|(B_0)_{i,x}| \le 7$ across all $12 \le k \le 16$ and
+$50 \le N \le 150$ ($\le 5$ on every production basis).
+
+To assemble a varied set of short relations $D \subset L_{k,N}$ on multi-core
+CPUs, we apply Schnorr--Euchner \texttt{DeepLLL}~\cite{SchnorrEuchner1994}
+($\delta_{\mathrm{L}} = 0.99$, capped at $28(N-1)$ outer-loop iterations per
+pass) across randomized unimodular row mixings of $B_0$ under a randomized
+diagonal inner product: pass $0$ uses Euclidean weights $W_x \equiv 1$, while
+passes $\ge 1$ draw positive coordinate weights $W_x = \exp(\xi_x)$ with
+$\xi_x \sim \mathcal{U}[-1.15,1.15]$ (setting $W_x = 0.12$ on $2$ to $5$ randomly
+chosen anchor coordinates every third pass) and compute Gram--Schmidt projections
+with respect to
+\[
+  \langle \bv{u}, \bv{v}\rangle_{\bv{W}}
+  = \sum_{x=1}^N W_x u_x v_x.
+\]
+Because size-reduction rounds $\mu_{i,j}$ to integers $q = \lfloor\mu_{i,j}\rceil$
+and updates $\bv{b}_i \gets \bv{b}_i - q\bv{b}_j \in L_{k,N}$ using only exact
+32-bit integer row operations (where orthogonalized vectors $\bv{b}_i^*$ remain
+invariant under size-reduction, avoiding redundant $O(N^3)$ Gram--Schmidt
+recomputations), every reduced row remains an exact relation in $L_{k,N}$, while
+varying $\bv{W}$ directs \texttt{DeepLLL} outside the isotropic $\ell_2$ ball
+into unbalanced regions ($|D| \approx 3.2 \times 10^4$ to $5.7 \times 10^4$
+distinct primitive relations per $1{,}000$-pass run).
+
+It is instructive to note the regime boundary relative to Childers'
+lattice-sieving computation~\cite{Childers2026}. In high dimensions ($k \ge 17$
+and $N \ge 100$), exponential lattice sieving via \texttt{G6K-GPU} finds shorter
+vectors than polynomial-time insertion reduction. In the moderate-rank range
+$52 \le N \le 92$ relevant to $12 \le k \le 16$, however, de~Weger reduction
+already produces an initial basis $B_0$ with $\max_{i,x}|(B_0)_{i,x}| \le 7$, so
+multi-weight \texttt{DeepLLL} runs effectively on standard multi-core CPUs
+without GPU sieve memory.
+
+\subsection{Sparse dual-sign descent and pool combination}
+Following Yura and Childers~\cite{Childers2026}, for a relation $\bv{c} \in L_{k,N}$
+let $p(\bv{c}) = \sum_{c_x > 0} c_x$ and $q(\bv{c}) = \sum_{c_x < 0} (-c_x)$,
+and minimize the weighted objective
+\[
+  f_w(\bv{c}) = w \min\bigl(p(\bv{c}), q(\bv{c})\bigr) + p(\bv{c}) + q(\bv{c}),
+  \qquad w \in \{0, 1, 2, 4, 8, 16, 1000\},
+\]
+from known-identity starts, nonzero-moment coset starts, and basis/pair starts by
+testing all $2|D|$ neighbors $\bv{c} \pm \bv{u}$ ($\bv{u} \in D$) at
+each step and recording every frontier-improving neighbor in exact \texttt{u256}
+arithmetic.
+
+Short relations $\bv{u} \in D$ ($\|\bv{u}\|_1 \le 130$) are $75\%\text{--}85\%$
+sparse, with $|\supp(\bv{u})| \approx 18$ nonzero entries on average. Storing
+each $\bv{u} \in D$ as a sparse array of nonzero pairs $(x, c_x')$ allows
+$(p(\bv{c}+\bv{u}), q(\bv{c}+\bv{u}))$ and $(p(\bv{c}-\bv{u}), q(\bv{c}-\bv{u}))$
+to be updated simultaneously in a single register-only pass over $\supp(\bv{u})$,
+with no memory writes unless a new frontier value or step winner is found. This
+sparse dual-sign inner loop evaluates identical neighbor sets roughly ten times
+faster than dense coordinate scans; combined with scoping tie-pool combination to
+the record-table range ($m \le 16, \tau = 16$), it lowers per-run wall-clock time
+on $L_{16,68}$ by a factor of $43$ ($438\text{ s}$ to $10.1\text{ s}$).
+
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Selected low-height primitive identities for new $(k,m,n)$ types absent
+from \texttt{database.txt} (compressed notation $b{\ast}c$ denotes
+$c\cdot b^k$).}\label{tab:new_ids}
+\begin{tabular}{@{}lrp{272pt}@{}}
+\toprule
+Type $(k,m,n)$ & $H$ & Primitive identity \\
+\midrule
+$(12,9,9)$ & $43$ & $43+33+31+23+20+16{\ast}2+12+6 = 41+40+32+30{\ast}3+29+5{\ast}2$ \\
+$(12,11,11)$ & $29$ & $29+24+22+18+15{\ast}3+14+10+5+1 = 28+27+23+16{\ast}2+11+9+6+4+3{\ast}2$ \\
+$(13,11,11)$ & $31$ & $31+27+23{\ast}2+21+19+10{\ast}3+6{\ast}2 = 29{\ast}2+28+25+24+22+15+5{\ast}2+3+1$ \\
+$(14,14,14)$ & $35$ & $35+27+26+25{\ast}3+23{\ast}2+21{\ast}2+15+5{\ast}2+4 = 33+32+30{\ast}3+24+20+18+16+11+10+9+8+1$ \\
+$(14,15,15)$ & $28$ & $28+23+21+20+19+17{\ast}2+16+15+12{\ast}2+11{\ast}2+9+1 = 26{\ast}2+25+24+22{\ast}2+14{\ast}2+10{\ast}2+6+5+2{\ast}3$ \\
+$(15,13,13)$ & $40$ & $40+35+34+30+28+24+19+15+12+8{\ast}2+6{\ast}2 = 38{\ast}2+37+27+25+22+18+17+13{\ast}2+9+5+3$ \\
+$(15,15,15)$ & $44$ & $44+35+31{\ast}2+29+23{\ast}2+17+16{\ast}2+8+7{\ast}2+3+2 = 42{\ast}2+36+24+22+21+18{\ast}3+11{\ast}2+10+9+5{\ast}2$ \\
+$(16,15,16)$ & $42$ & $42+37+35+33+30+27+26{\ast}3+19+15+14+13+9+5 = 41+39+38+32+31+29+28{\ast}2+21{\ast}2+18{\ast}2+17+7+6+3$ \\
+$(16,16,16)$ & $40$ & $40+35{\ast}2+33+31+28+23{\ast}2+20{\ast}2+8+6{\ast}3+4+1 = 39+38+36+30+24+22+21+19+14+11+10{\ast}3+5+3{\ast}2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Running this search across $N \in [52,92]$ on $12$ Xeon vCPUs alongside the L20
+GPU runs yielded $417$ previously unrecorded primitive identities for
+$12 \le k \le 16$, including $409$ across $86$ distinct $(k,m,n)$ types absent
+from Meyrignac's \texttt{database.txt}~\cite{MeyrignacEuler}, populating $29$
+previously empty $(k,m)$ cells ($m \le 16$, including $21$ symmetric $(k,m,m)$
+cells; Theorem~\ref{thm:lattice}). Selected examples appear in
+Table~\ref{tab:new_ids}, and all $86$ minimal-height $(k,m,n)$ representatives are
+listed in Appendix~\ref{app:identities}.
+
+\subsection{Determinant inflation on prime-multiple sublattices}
+For even exponents such as $k=16$, every prime $\ell$ with $(\ell-1)\mid k$
+($\ell \in \{2,3,5,17\}$ for $k=16$) forces $\sum_{\ell \nmid x} c_x \equiv 0
+\pmod{\ell}$ on all $\bv{c} \in L_{k,N}$. A classical
+heuristic~\cite{ChildersSumsPage2000,Childers2026} seeks to relax this
+congruence barrier by adjoining or restricting to multiples of $\ell$, such as
+the prime-multiple base set $\mathcal{B}_{\ell,N} = \{1\} \cup \{\ell j : 1 \le
+j \le N-1\}$. Childers~\cite{Childers2026} observed empirically that adjoining
+multiples of $\ell$ inflates the lattice determinant faster than it relaxes the
+modular constraint and gave no improvement at $k \in \{16,18,22,28,30\}$; the
+following proposition gives the exact mechanism on $\mathcal{B}_{\ell,N}$.
+
+\begin{proposition}\label{prop:det}
+Let $k \ge 4$, $\ell \ge 2$ be prime, $N \ge 3$, and let $L_{k,\mathcal{B}_{\ell,N}} =
+\{\bv{c} \in \Z^N : c_1 \cdot 1^k + \sum_{j=1}^{N-1} c_{j+1}(\ell j)^k = 0\}$.
+Then:
+\begin{enumerate}
+  \item Every relation $\bv{c} \in L_{k,\mathcal{B}_{\ell,N}}$ satisfies
+  $\ell^k \mid c_1$; in particular, either $c_1 = 0$ (which reduces to a scaled
+  copy of $L_{k,N-1}$ still obeying $\sum_{\ell \nmid j} c_{j+1} \equiv 0 \pmod\ell$)
+  or $\|\bv{c}\|_1 \ge |c_1| \ge \ell^k$.
+  \item The lattice $L_{k,\mathcal{B}_{\ell,N}}$ is isometric to the sublattice
+  $\{\bv{d} \in \Z^N : \ell^k d_1 + \sum_{j=1}^{N-1} d_{j+1} j^k = 0\}$
+  stretched by $\ell^k$ along coordinate $1$, with determinant
+  \[
+    \det(L_{k,\mathcal{B}_{\ell,N}}) = \Bigl(1 + \ell^{2k}\sum_{j=1}^{N-1} j^{2k}\Bigr)^{1/2}
+    \asymp \ell^k \det(L_{k,N-1}).
+  \]
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Reducing $c_1 + \ell^k \sum_{j=1}^{N-1} c_{j+1} j^k = 0$ modulo $\ell^k$ yields
+$c_1 \equiv 0 \pmod{\ell^k}$. If $c_1 = 0$, dividing the remaining relation by
+$\ell^k$ gives $\sum_{j=1}^{N-1} c_{j+1} j^k = 0$, which lies in $L_{k,N-1}$ and
+inherits the unmodified Fermat congruence modulo $\ell$. If $c_1 \ne 0$, then
+$|c_1| \ge \ell^k$. Finally, since $\gcd(1, \ell^k 1^k, \dots, \ell^k(N-1)^k) = 1$,
+the rank-$(N-1)$ kernel of $\bv{w} = (1, \ell^k 1^k, \dots, \ell^k(N-1)^k)$
+has determinant $\|\bv{w}\|_2 = (1 + \ell^{2k}\sum_{j=1}^{N-1} j^{2k})^{1/2}$,
+compared with $\det(L_{k,N-1}) = (\sum_{j=1}^{N-1} j^{2k})^{1/2}$.
+\end{proof}
+
+\begin{remark}\label{rem:det17}
+For $k = 16$ and $\ell = 17$, Proposition~\ref{prop:det} shows that any relation
+in $L_{16,\mathcal{B}_{17,64}}$ with $c_1 \ne 0$ satisfies
+$|c_1| \ge 17^{16} = 48{,}661{,}191{,}875{,}666{,}868{,}481$. When de~Weger's
+all-integer LLL algorithm is applied to $\mathcal{B}_{17,64}$, $N-2$ reduced rows
+lie in the hyperplane $c_1 = 0$ and the single remaining row has first entry
+$-17^{16} = -48{,}661{,}191{,}875{,}666{,}868{,}481$.
+\end{remark}
+
+%======================================================================
+\section{Hardy--Littlewood Singular Series and the Parity Dichotomy}\label{sec:hl}
+%======================================================================
+
+\subsection{Heuristic expectation for primitive solutions}
+By the Hardy--Littlewood circle method~\cite{Vaughan1997}, the heuristic expected
+number of unordered primitive solutions to $(k,m,n)$ ($T = m+n \ge \max(k,5)$) in
+$[1,H]$ is modeled by
+\begin{equation}\label{eq:hl}
+  \E\bigl[N_{k,m,n}^*(H)\bigr] = \frac{\Sing^*(k,m,n)\,\Arch_{k,m,n}}{m!\,n!\,2^{\delta_{mn}}}\,\Phi_{k,T}(H),
+\end{equation}
+where $\Phi_{k,T}(H) = \ln H$ at the critical threshold $T = k$ and
+$\Phi_{k,T}(H) = H^{T-k}$ for $T > k$. Here $\Sing^*(k,m,n) = \prod_p
+\sigma_p^*(k,m,n)$ is the primitive $p$-adic singular series (converging
+absolutely for all $T \ge 5$ by Weil's Gauss-sum bound $\sigma_p^*(k,m,n) = 1 +
+O(p^{1-T/2})$), with local factor
+\[
+\begin{aligned}
+  \sigma_p^*(k,m,n) = \lim_{a \to \infty} p^{-a(m+n-1)}\,\#\Bigl\{&(\bv{x},\bv{y}) \in (\Z/p^a\Z)^T : p \nmid \gcd(\bv{x},\bv{y}),\\[-2pt]
+  &\textstyle\sum_{i=1}^m x_i^k \equiv \sum_{j=1}^n y_j^k \pmod{p^a}\Bigr\},
+\end{aligned}
+\]
+and $\Arch_{k,m,n}$ is the Archimedean singular integral: at $T=k$, scale-invariance
+gives $\Arch_{k,m,n} = k\,C_{k,m} C_{k,n}$ with
+$C_{k,u} = (\Gamma(1/k)/k)^u / \Gamma(u/k)$, whereas for $T > k$,
+$\Arch_{k,m,n} = \int_{\R} \bigl(\int_0^1 e^{2\pi i \beta u^k}\,du\bigr)^m
+\bigl(\int_0^1 e^{-2\pi i \beta v^k}\,dv\bigr)^n\,d\beta$ equals the inner
+product of the $m$-fold and $n$-fold convolutions of the $k$-th power pushforward
+density on $[0,1]$.
+
+\subsection{The parity dichotomy of \texorpdfstring{$\Sing^*(k,m,T-m)$}{S*(k,m,T-m)}}
+To capture stabilized Hensel lifting, we evaluate the truncated product
+$\Sing^*_{p\le 20000}(k,m,T-m)$ across primes $p \le 20{,}000$ modulo $2^5$ at
+$p=2$ when $2 \mid k$, modulo $3^3$ at $p=3$ when $3 \mid k$, modulo $p^2$ at
+primes $p \ge 5$ dividing $k$, and modulo $p$ at unramified primes. Unramified
+factors are computed by direct residue convolution for $p \le 97$ and via $g$-th
+power Gauss-period sums with $g = \gcd(k,p-1)$ for $p > 97$; the Weil tail beyond
+$p = 20{,}000$ is below $5 \times 10^{-4}$ across all systems considered. As
+illustrated in Figure~\ref{fig:dichotomy}, this product exhibits a clear contrast
+between Theorem~\ref{thm:k8} ($k=8$) and Theorem~\ref{thm:k9} ($k=9$) that holds
+for all $k \ge 4$.
+
+\begin{proposition}\label{prop:dichotomy}
+Fix an integer $k \ge 4$ and total term count $T \ge 3$.
+\begin{enumerate}
+  \item If $k$ is \emph{odd}, then for every prime $p$ and every $1 \le m < T$,
+  \[
+    \sigma_p^*(k,m,T-m) = \sigma_p^*(k,1,T-1).
+  \]
+  Consequently, whenever $\Sing^*(k,m,T-m)$ converges absolutely (in particular
+  for $T \ge 5$), it depends solely on $(k,T)$ and is independent of the
+  partition $(m,T-m)$.
+  \item If $k$ is \emph{even}, let $p$ be any prime with $(p-1)\mid k$ (including
+  $p=2$), and let $q = p^e$ be its maximal $\{0,1\}$-valued prime-power modulus
+  from Lemma~\ref{lem:fermat} ($e = v_2(k)+2$ if $p=2$, and $e = v_p(k)+1$ if $p$
+  is odd). Whenever $3 \le T \le q$ and $1 \le m < T$, we have the exact closed
+  form
+  \[
+    \sigma_p^*(k,m,T-m) = q\,p^{-T} \sum_{u=1}^{\min(m,T-m)}
+    \binom{m}{u}\binom{T-m}{u}(p-1)^{2u};
+  \]
+  among ordered splits $1 \le m \le \lfloor T/2\rfloor$, it attains its unique
+  maximum at $m = \lfloor T/2\rfloor$ and (for $T \ge 4$) decreases strictly as
+  $m$ decreases from $\lfloor T/2\rfloor$ to $1$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For odd $k$, $(-z)^k = -z^k$ holds identically in $\Z/p^a\Z$. For any $1 \le m < T$,
+the involution $\Psi : (\Z/p^a\Z)^T \to (\Z/p^a\Z)^T$ negating coordinates
+$m+1,\dots,T$ maps solutions of $\sum_{i=1}^m x_i^k \equiv \sum_{j=m+1}^T y_j^k \pmod{p^a}$
+bijectively onto solutions of $\sum_{i=1}^T z_i^k \equiv 0 \pmod{p^a}$ while
+preserving $p \nmid \gcd(z_1,\dots,z_T)$. Hence $\sigma_p^*(k,m,T-m)$ is
+independent of $m$ for every $p$.
+
+For even $k \ge 4$ and $(p-1)\mid k$, note first that $e \le k$ always holds (for
+$p=2$, $v_2(k)=1$ implies $k \ge 6 > 3 = e$ while $v_2(k) \ge 2$ gives $k \ge
+2^{v_2(k)} \ge v_2(k)+2 = e$; for odd $p \ge 3$, $k \ge (p-1)p^{v_p(k)} > v_p(k)+1 = e$).
+Fix any $a \ge e$ and set $n = T - m$. The $k$-th power map $(\Z/p^a\Z)^\times \to
+1 + q\Z/p^a\Z$ is a surjective group homomorphism onto a subgroup of size
+$p^{a-e}$, so every element of $1 + q\Z/p^a\Z$ has exactly
+$\varphi(p^a)/p^{a-e} = (p-1)p^{e-1}$ unit $k$-th roots, whereas every non-unit
+$z \in p\Z/p^a\Z$ satisfies $z^k \equiv 0 \pmod{p^k}$, hence $z^k \equiv 0 \pmod q$.
+For $T \le q$, a primitive solution $(\bv{x},\bv{y}) \in (\Z/p^a\Z)^{m+n}$ with
+$u_1$ left units and $u_2$ right units satisfies $u_1 \equiv u_2 \pmod q$ with
+$0 \le u_1 \le m < q$ and $0 \le u_2 \le n < q$, forcing $u_1 = u_2 = u \ge 1$.
+For each $1 \le u \le \min(m,n)$ and each choice of unit positions
+($\binom{m}{u}\binom{n}{u}$ ways), freely choosing the $T - 2u$ non-units in
+$p\Z/p^a\Z$ ($(p^{a-1})^{T-2u}$ ways) and all $2u - 1$ units except one left unit
+($\bigl((p-1)p^{a-1}\bigr)^{2u-1}$ ways) leaves a residual $r_0 \equiv u - (u-1)
+\equiv 1 \pmod q$, which has $(p-1)p^{e-1}$ unit $k$-th roots in $(\Z/p^a\Z)^\times$.
+Dividing by $p^{a(T-1)}$ cancels $a$ identically ($q = p^e$), yielding the stated
+formula. Finally, for $T = 3$ the ordered range $1 \le m \le \lfloor T/2\rfloor = 1$ is a
+singleton, while for $T \ge 4$ and $2 \le m \le \lfloor T/2\rfloor$ each factor
+$(p-1)^{2u} \ge 1$ satisfies $\binom{m}{u}\binom{T-m}{u} >
+\binom{m-1}{u}\binom{T-m+1}{u}$ for $1 \le u \le m-1$ (since $m(T-m+1-u) -
+(m-u)(T-m+1) = u(T-2m+1) > 0$) together with the extra positive $u = m$ summand
+$\binom{T-m}{m}(p-1)^{2m} \ge 1$, proving strict monotonicity on
+$1 \le m \le \lfloor T/2\rfloor$.
+\end{proof}
+
+\begin{figure}[tbp]
+\centering
+\setlength{\unitlength}{1pt}
+\begin{picture}(358,128)(0,0)
+  % Left panel: Even k=8 (T=8) 13.2x drop of S^*_{p<=20000} (scale: 1.05 pt per unit)
+  \put(4,115){\footnotesize (a) Even $k=8$: $13.2\times$ drop in $\Sing^*_{p\le 20000}$}
+  \put(25,18){\line(1,0){145}}
+  \put(25,18){\line(0,1){90}}
+  \put(22,102){\line(1,0){3}}
+  \put(8,99.5){\scriptsize $80$}
+  \put(22,60){\line(1,0){3}}
+  \put(8,57.5){\scriptsize $40$}
+  \put(22,18){\line(1,0){3}}
+  \put(13,15.5){\scriptsize $0$}
+  \put(36,18){\rule{18pt}{77.4pt}}
+  \put(35,98){\scriptsize $73.8$}
+  \put(32,6){\scriptsize $(8,4,4)$}
+  \put(70,18){\rule{18pt}{14.5pt}}
+  \put(70,35){\scriptsize $13.8$}
+  \put(66,6){\scriptsize $(8,3,5)$}
+  \put(104,18){\rule{18pt}{6.2pt}}
+  \put(106,26.5){\scriptsize $5.9$}
+  \put(100,6){\scriptsize $(8,2,6)$}
+  \put(138,18){\rule{18pt}{5.8pt}}
+  \put(140,26){\scriptsize $5.6$}
+  \put(134,6){\scriptsize $(8,1,7)$}
+
+  % Right panel: Odd k=9 (T=10) exact invariance of S^*_{p<=20000} = 27.083 (scale: 2.8 pt per unit)
+  \put(194,115){\footnotesize (b) Odd $k=9$: invariance of $\Sing^*_{p\le 20000}$}
+  \put(198,18){\line(1,0){156}}
+  \put(198,18){\line(0,1){90}}
+  \put(195,102){\line(1,0){3}}
+  \put(181,99.5){\scriptsize $30$}
+  \put(195,60){\line(1,0){3}}
+  \put(181,57.5){\scriptsize $15$}
+  \put(195,18){\line(1,0){3}}
+  \put(186,15.5){\scriptsize $0$}
+  \put(205,18){\rule{14pt}{75.8pt}}
+  \put(199,6){\scriptsize $(9,5,5)$}
+  \put(235,18){\rule{14pt}{75.8pt}}
+  \put(229,6){\scriptsize $(9,4,6)$}
+  \put(265,18){\rule{14pt}{75.8pt}}
+  \put(259,6){\scriptsize $(9,3,7)$}
+  \put(295,18){\rule{14pt}{75.8pt}}
+  \put(289,6){\scriptsize $(9,2,8)$}
+  \put(325,18){\rule{14pt}{75.8pt}}
+  \put(319,6){\scriptsize $(9,1,9)$}
+  \put(214,97.5){\scriptsize $\Sing^*_{p\le 20000}(9,m,10-m) \equiv 27.083$}
+\end{picture}
+\caption{Illustration of Proposition~\ref{prop:dichotomy} via the converged
+singular series $\Sing^*_{p\le 20000}$: (a) for even $k=8$ ($T=8$), $\{0,1\}$
+prime-power alignment causes $\Sing^*_{p\le 20000}(8,m,8-m)$ to decrease by a
+factor of $13.2$ from $(8,4,4)$ to $(8,1,7)$; (b) for odd $k=9$ ($T=10$), the
+sign-flip bijection $y \mapsto -y$ makes $\Sing^*_{p\le 20000}(9,m,10-m) =
+27.083$ constant across all five partitions.}\label{fig:dichotomy}
+\end{figure}
+
+\subsection{Comparison with exhaustive counts and heuristic scale for \texorpdfstring{$(13,8,8)$}{(13,8,8)}}
+Table~\ref{tab:hl} compares the heuristic expectations~\eqref{eq:hl} (evaluated
+with exact continuous Archimedean integrals $\Arch_{k,m,n}$ and no fitted
+parameters) against the primitive solution counts in external
+benchmarks~\cite{PerrenetPowersums} and Theorems~\ref{thm:k8}--\ref{thm:k13}.
+For the $(7,4,4)$ benchmark at $H \le 7{,}000$, Perrenet's verified archive
+records $58$ primitive solutions in the height box $H \le 7{,}000$ and $55$ in
+Berg's sum-radius ball $S < 7{,}000^7$, compared with heuristic expectations
+of $53.19$ in the height box and $52.32$ in the sum-radius ball.
+
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\caption{Converged primitive singular series $\Sing^*_{p\le 20000}$, exact
+continuous Archimedean factor $\Arch_{k,m,n}$, heuristic expected count
+$\E[N^*(H)]$ (evaluated before rounding), and observed count $N^*(H)$ across
+benchmarks and Theorems~\ref{thm:k8}--\ref{thm:k13}. ($^\dagger$Sum-radius bound
+$S < 11{,}677^8$, which shares the critical constant $\Arch_{8,4,4}\ln R$; the
+inscribed cube $H \le 9{,}819$ gives $\E = 0.927$.)}\label{tab:hl}
+\begin{tabular}{@{}lrlrrrl@{}}
+\toprule
+System $(k,m,n)$ & Bound $H$ & Scale & $\Sing^*_{p\le 20000}$ & $\Arch_{k,m,n}$ & $\E[N^*(H)]$ & Observed $N^*(H)$ \\
+\midrule
+$(7,4,4)$ [benchmark] & $7{,}000$ & $H^1$ & $5.096$ & $1.718$ & $53.19$ & $58$ ($55$ for $S < 7{,}000^7$) \\
+$(8,4,4)$ [benchmark] & $11{,}677^{\dagger}$ & $\ln H$ & $73.752$ & $1.575$ & $0.945$ & $1$ ($H=3{,}113$) \\
+\midrule
+$(8,3,5)$ [Thm.~\ref{thm:k8}] & $3{,}500$ & $\ln H$ & $13.841$ & $1.456$ & $0.228$ & $1$ ($H=966$) \\
+$(8,2,6)$ [Thm.~\ref{thm:k8}] & $3{,}500$ & $\ln H$ & $5.858$ & $1.114$ & $0.037$ & $0$ \\
+$(8,1,7)$ [Thm.~\ref{thm:k8}] & $3{,}500$ & $\ln H$ & $5.569$ & $0.603$ & $0.005$ & $0$ \\
+\midrule
+$(9,5,5)$ [Thm.~\ref{thm:k9}] & $500$ & $H^1$ & $27.083$ & $2.065$ & $0.971$ & $1$ ($H=192$) \\
+$(9,4,6)$ [Thm.~\ref{thm:k9}] & $500$ & $H^1$ & $27.083$ & $1.959$ & $1.535$ & $3$ ($90,108,219$) \\
+$(9,3,7)$ [Thm.~\ref{thm:k9}] & $500$ & $H^1$ & $27.083$ & $1.654$ & $0.741$ & $0$ \\
+$(9,2,8)$ [Thm.~\ref{thm:k9}] & $500$ & $H^1$ & $27.083$ & $1.186$ & $0.199$ & $0$ \\
+$(9,1,9)$ [Thm.~\ref{thm:k9}] & $500$ & $H^1$ & $27.083$ & $0.612$ & $0.023$ & $0$ \\
+\midrule
+$(11,7,7)$ [Thm.~\ref{thm:k11}] & $140$ & $H^3$ & $4.290$ & $1.012$ & $0.235$ & $0$ \\
+$(12,7,7)$ [Thm.~\ref{thm:k12}] & $150$ & $H^2$ & $307.339$ & $1.449$ & $0.197$ & $1$ ($H=99$) \\
+$(13,8,8)$ [Thm.~\ref{thm:k13}] & $100$ & $H^3$ & $2.301$ & $1.126$ & $0.0008$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two features of Table~\ref{tab:hl} merit brief comment. First, at $k=9$ and
+$T=10$, although $\Sing^*_{p\le 20000}(9,m,10-m) = 27.083$ is invariant across
+$m$, the combinatorial denominator $m!\,n!\,2^{\delta_{mn}}$ favors $(9,4,6)$
+($4!\,6! = 17{,}280$) over symmetric $(9,5,5)$ ($2\cdot 5!\,5! = 28{,}800$) by a
+factor of $5/3$. Together with the slightly smaller integral $\Arch_{9,4,6}$,
+this accounts for $(9,4,6)$ already having three primitive solutions below $500$
+while $(9,5,5)$ has one and $(9,1,9)$ ($1!\,9! = 362{,}880$) has none.
+
+Second, comparing $(12,7,7)$ ($T-k=2$) with $(13,8,8)$ ($T-k=3$), the smooth even
+exponent $k=12$ receives simultaneous local factors above $1$ at $p=13$
+($\sigma_{13}^* = 5.77$), $p=2$ ($3.35$), $p=7$ ($2.21$), $p=3$ ($2.01$), and
+$p=5$ ($1.35$), raising $\Sing^*_{p\le 20000}(12,7,7)$ to $307.339$ and making
+Childers' solution at $H=99$ consistent with~\eqref{eq:hl}. By contrast, the
+prime odd exponent $k=13$ has $\Sing^*_{p\le 20000}(13,8,8) = 2.301$, smaller
+by a factor of $133.6$. Setting $\E[N_{13,8,8}^*(H_1)] = 1$ in~\eqref{eq:hl}
+places the heuristic first-solution height near
+\[
+  H_1(13,8,8) = \Bigl(\frac{2\,(8!)^2}{\Sing^*(13,8,8)\,\Arch_{13,8,8}}\Bigr)^{1/3}
+  \approx \Bigl(\frac{2\,(8!)^2}{2.3012 \times 1.1264}\Bigr)^{1/3}
+  \approx 1{,}078,
+\]
+indicating that finding a solution to $(13,8,8)$ will likely require structured
+lattice or modular methods near $H \sim 10^3$ rather than unconditioned
+exhaustive search.
+
+\subsection*{Acknowledgments}
+AI-assisted tools were used during software prototyping and manuscript
+preparation; the author independently verified every source file, mathematical
+proof, and computational claim in exact arithmetic and takes sole
+responsibility for the contents of this paper.
+
+%======================================================================
+\appendix
+\section{New Primitive Identities of Minimal Height for \texorpdfstring{$12 \le k \le 16$}{12 <= k <= 16}}\label{app:identities}
+%======================================================================
+
+Below we record one minimal-height primitive identity for each of the $86$
+$(k,m,n)$ types with $12 \le k \le 16$ from Theorem~\ref{thm:lattice} that were
+previously absent from Meyrignac's archive
+\texttt{database.txt}~\cite{MeyrignacEuler}. Every listed identity has disjoint
+left and right base sets, satisfies $\gcd(\text{bases})=1$, and has been verified
+in exact integer arithmetic.
+
+\medskip
+{\footnotesize
+\input{appendix_identities.tex}
+}
+
+%======================================================================
+\begin{thebibliography}{99}
+
+\bibitem{AlbrechtEtAl2019}
+M.~R. Albrecht, L.~Ducas, G.~Herold, E.~Kirshanova, E.~W. Postlethwaite, and
+M.~Stevens, \emph{The General Sieve Kernel and new records in lattice reduction},
+Advances in Cryptology -- EUROCRYPT 2019, Part II, Lecture Notes in Comput.
+Sci., vol. 11477, Springer, 2019, pp.~717--746.
+
+\bibitem{Asiryan2025}
+V.~Asiryan, \emph{The linear slicing method for equal sums of like powers:
+modular and geometric constraints}, preprint, \texttt{arXiv:2512.00551 [math.NT]},
+2025.
+
+\bibitem{Bernstein2001}
+D.~J. Bernstein, \emph{Enumerating solutions to $p(a)+q(b)=r(c)+s(d)$}, Math.
+Comp. \textbf{70} (2001), no.~233, 389--394.
+
+\bibitem{Braun2026}
+J.~M. Braun, \emph{The fourth known primitive solution to $a^5+b^5+c^5+d^5=e^5$},
+preprint, \texttt{arXiv:2603.05549 [math.NT]}, 2026.
+
+\bibitem{ChildersSumsPage2000}
+G.~Childers, \emph{Search for Equal Sums of Like Powers}, University of Kentucky
+web page, archived 6 December 2000 at
+\url{http://web.archive.org/web/20001206054800/http://www.pa.uky.edu:80/~childers/sums.html}.
+
+\bibitem{Childers2026}
+J.~G. Childers, \emph{New records for equal sums of like powers via lattice
+sieving}, preprint and data archive (\emph{sumsbkz-py: lattice sieving and
+descent for equal sums of like powers}), Zenodo, DOI
+\texttt{10.5281/zenodo.23850240} (concept DOI
+\texttt{10.5281/\allowbreak zenodo.23849788}), November 2026.
+
+\bibitem{Choudhry2016}
+A.~Choudhry, \emph{Equal sums of like powers with minimum number of terms},
+Integers \textbf{16} (2016), Paper A77.
+
+\bibitem{Curran2026}
+D.~Curran, \emph{No solutions of $a^6+b^6+c^6+d^6+e^6=B^6$ with $B \le 10^7$:
+search code and complete logs}, Zenodo, DOI \texttt{10.5281/zenodo.24863193}
+(concept DOI \texttt{10.5281/zenodo.24863192}), 5 December 2026.
+
+\bibitem{deWeger1987}
+B.~M.~M. de~Weger, \emph{Solving exponential Diophantine equations using lattice
+basis reduction algorithms}, J. Number Theory \textbf{26} (1987), no.~3, 325--367.
+
+\bibitem{Ekl1998}
+R.~L. Ekl, \emph{New results in equal sums of like powers}, Math. Comp.
+\textbf{67} (1998), no.~223, 1309--1315.
+
+\bibitem{Elkies1988}
+N.~D. Elkies, \emph{On $A^4+B^4+C^4=D^4$}, Math. Comp. \textbf{51} (1988),
+no.~184, 825--835.
+
+\bibitem{Frye1988}
+R.~E. Frye, \emph{Finding $95800^4+217519^4+414560^4=422481^4$ on the Connection
+Machine}, Proc. Supercomputing '88, Vol.~II, IEEE Computer Society Press, 1988,
+pp.~106--116.
+
+\bibitem{GerbiczMeyrignacBeckert2011}
+R.~Gerbicz, J.-C. Meyrignac, and U.~Beckert, \emph{All solutions of the
+Diophantine equation $a^6+b^6=c^6+d^6+e^6+f^6+g^6$ for $a,b,c,d,e,f,g < 250000$
+found with a distributed BOINC project}, preprint, \texttt{arXiv:1108.0462 [math.NT]},
+2011.
+
+\bibitem{LanderParkin1966}
+L.~J. Lander and T.~R. Parkin, \emph{Counterexample to Euler's conjecture on sums
+of like powers}, Bull. Amer. Math. Soc. \textbf{72} (1966), no.~6, 1079.
+
+\bibitem{LanderParkin1967}
+L.~J. Lander and T.~R. Parkin, \emph{A counterexample to Euler's sum of powers
+conjecture}, Math. Comp. \textbf{21} (1967), no.~97, 101--103.
+
+\bibitem{LanderParkinSelfridge1967}
+L.~J. Lander, T.~R. Parkin, and J.~L. Selfridge, \emph{A survey of equal sums of
+like powers}, Math. Comp. \textbf{21} (1967), no.~99, 446--459.
+
+\bibitem{MeyrignacEuler}
+J.-C. Meyrignac, \emph{Computing Minimal Equal Sums Of Like Powers},
+\url{http://euler.free.fr/}, accessed December 2026.
+
+\bibitem{Pearson2026}
+J.~Pearson, \emph{A Sixth Power That Is a Sum of Six Sixth Powers}, Zenodo, DOI
+\texttt{10.5281/zenodo.24809896} (concept DOI \texttt{10.5281/zenodo.24809895}),
+4 December 2026.
+
+\bibitem{PerrenetPowersums}
+J.~Perrenet, \emph{Equal Sums of Powers: Verified Identities and Search Results},
+\url{https://powersums.jorisperrenet.com/}, accessed 11 December 2026.
+
+\bibitem{RestaMeyrignac2003}
+G.~Resta and J.-C. Meyrignac, \emph{The smallest solutions to the Diophantine
+equation $x^6+y^6=a^6+b^6+c^6+d^6+e^6$}, Math. Comp. \textbf{72} (2003),
+no.~242, 1051--1054.
+
+\bibitem{SchnorrEuchner1994}
+C.~P. Schnorr and M.~Euchner, \emph{Lattice basis reduction: Improved practical
+algorithms and solving subset sum problems}, Math. Program. \textbf{66} (1994),
+181--199.
+
+\bibitem{Vaughan1997}
+R.~C. Vaughan, \emph{The Hardy--Littlewood Method}, 2nd ed., Cambridge Tracts in
+Math., vol. 125, Cambridge Univ. Press, 1997.
+
+\end{thebibliography}
+
+\end{document}

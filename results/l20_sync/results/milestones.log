@@ -1,0 +1,24 @@
+[2026-12-11T10:48:11Z] START GPU Pipeline on NVIDIA L20
+[2026-12-11T10:48:11Z] Running Track A Shell 1: (8,1,7)+(8,2,6)+(8,3,5) H <= 2000
+[2026-12-11T10:58:38Z] COMPLETED Track A Shell 1: H <= 2000 (zero drops)
+[2026-12-11T10:58:38Z] Running Track B Shell 1: (12,6,8) H <= 160
+[2026-12-11T12:00:07Z] SWITCHED to 100%-GPU-saturated Pipeline V2
+[2026-12-11T12:00:07Z] Running Open-Record Symmetric Census: (13,8,8) H <= 90
+[2026-12-11T12:04:50Z] COMPLETED Open-Record Symmetric Census: (13,8,8) H <= 90 (zero drops)
+[2026-12-11T12:04:50Z] Running Symmetric Census: (12,7,7) H <= 135
+[2026-12-11T12:10:00Z] COMPLETED Symmetric Census: (12,7,7) H <= 135 (zero drops)
+[2026-12-11T12:10:00Z] Running Track A Shell 2: (8,1,7)+(8,2,6)+(8,3,5) H <= 3500
+[2026-12-11T13:59:50Z] COMPLETED Track A Shell 2: H <= 3500 (zero drops)
+[2026-12-11T13:59:50Z] Running Track A Shell 3: (8,1,7)+(8,2,6)+(8,3,5) H <= 5000
+[2026-12-11T14:14:22Z] START Final High-Impact GPU Census Pack
+[2026-12-11T14:14:22Z] Running Symmetric Census: (9,5,5) H <= 500
+[2026-12-11T14:17:45Z] COMPLETED Symmetric Census: (9,5,5) H <= 500 (zero drops)
+[2026-12-11T14:17:45Z] Running Unified Census: (9,1,9)+(9,2,8)+(9,3,7)+(9,4,6) H <= 500
+[2026-12-11T15:03:35Z] COMPLETED Unified Census: (9,1,9)+(9,2,8)+(9,3,7)+(9,4,6) H <= 500 (zero drops)
+[2026-12-11T15:03:35Z] Running Symmetric Census: (11,7,7) H <= 140
+[2026-12-11T15:13:06Z] COMPLETED Symmetric Census: (11,7,7) H <= 140 (zero drops)
+[2026-12-11T15:13:06Z] Running Open-Record Symmetric Census: (13,8,8) H <= 100
+[2026-12-11T15:56:49Z] COMPLETED Open-Record Symmetric Census: (13,8,8) H <= 100 (zero drops)
+[2026-12-11T15:56:49Z] Running Symmetric Census: (12,7,7) H <= 150
+[2026-12-11T16:05:14Z] COMPLETED Symmetric Census: (12,7,7) H <= 150 (zero drops)
+[2026-12-11T16:05:14Z] ALL GPU CENSUS PACKS COMPLETED SUCCESSFULLY
